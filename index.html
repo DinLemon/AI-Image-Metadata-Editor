@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Метаданные AI-картинки</title>
+<script>(function () { var t; try { t = localStorage.getItem('theme'); } catch (e) {} document.documentElement.dataset.theme = t || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); })();</script>
+<style>
+  :root {
+    --bg:#f4f5f8; --card:#ffffff; --line:#dfe2e8; --text:#1c1f26; --muted:#646b7a;
+    --accent:#3b6fe0; --accent-text:#ffffff; --ok:#1f8a4c; --warn:#b26a00; --danger:#c8343f; --soft:#eef2fc;
+  }
+  :root { color-scheme:light; }
+  :root[data-theme=dark] { color-scheme:dark;
+     --bg:#14161b; --card:#1e2128; --line:#323743; --text:#eceef3; --muted:#9aa1b0;
+      --accent:#6e9bff; --accent-text:#0b1220; --ok:#4cc57f; --warn:#f0a83a; --danger:#ff6b74; --soft:#252b38; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; padding-bottom:96px; }
+  a { color:var(--accent); }
+  h1 { font-size:22px; margin:0; }
+  h2 { font-size:18px; margin:0; }
+  h3 { font-size:15px; margin:16px 0 6px; }
+  .top { padding:20px 24px 4px; max-width:1200px; margin:0 auto; display:flex; gap:16px; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; }
+  .toggles { display:flex; gap:8px; flex-wrap:wrap; }
+  .top p { margin:4px 0 0; color:var(--muted); }
+  main { max-width:1200px; margin:0 auto; padding:16px 24px; }
+  button { font:inherit; min-height:44px; padding:8px 16px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--text); cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:var(--accent-text); font-weight:600; }
+  button.big { font-size:17px; padding:10px 24px; }
+  button.link { border:none; background:none; color:var(--accent); padding:0; min-height:0; text-decoration:underline; }
+  button.del { color:var(--danger); }
+  /* пустой экран */
+  .empty { display:grid; gap:24px; justify-items:center; padding-top:12px; }
+  .dropcard { width:100%; max-width:640px; background:var(--card); border:3px dashed var(--line); border-radius:20px; padding:40px 24px; text-align:center; cursor:pointer; }
+  .dropcard:hover { border-color:var(--accent); }
+  .dropcard svg { width:64px; height:64px; color:var(--accent); }
+  .dropcard h2 { font-size:22px; margin:12px 0 4px; }
+  .dropcard p { color:var(--muted); margin:8px 0; }
+  .steps { max-width:640px; width:100%; margin:0; padding:0; list-style:none; display:grid; gap:10px; counter-reset:s; }
+  .steps li { background:var(--card); border-radius:12px; padding:12px 16px 12px 56px; position:relative; counter-increment:s; }
+  .steps li::before { content:counter(s); position:absolute; left:16px; top:12px; width:28px; height:28px; border-radius:50%; background:var(--soft); color:var(--accent); font-weight:700; display:grid; place-items:center; }
+  /* рабочая область */
+  .workspace { display:grid; grid-template-columns:minmax(260px, 360px) 1fr; gap:20px; align-items:start; }
+  @media (max-width:860px) { .workspace { grid-template-columns:1fr; } .top, main { padding-left:14px; padding-right:14px; } }
+  .col { display:grid; gap:16px; min-width:0; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px; }
+  .imgcard { position:sticky; top:16px; display:grid; gap:12px; }
+  @media (max-width:860px) { .imgcard { position:static; } }
+  .imgcard img { width:100%; max-height:50vh; object-fit:contain; border-radius:10px; background:var(--bg); }
+  dl { display:grid; grid-template-columns:auto 1fr; gap:2px 12px; margin:0; font-size:14px; }
+  dt { color:var(--muted); }
+  dd { margin:0; word-break:break-all; }
+  .card-head { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+  .help { color:var(--muted); margin:4px 0 10px; font-size:15px; }
+  .small { font-size:13px; }
+  textarea, input[type=text] { width:100%; font:16px/1.45 inherit; font-family:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  textarea { resize:vertical; }
+  textarea[readonly] { font:13px/1.4 ui-monospace, Consolas, monospace; }
+  .note { border-radius:12px; padding:12px 16px; background:var(--soft); border-left:4px solid var(--accent); }
+  /* ресурсы */
+  .res { border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:10px; display:grid; grid-template-columns:1fr auto; gap:4px 12px; }
+  .res .name { font-weight:600; word-break:break-all; }
+  .badge { display:inline-block; font-size:12px; font-weight:600; padding:1px 8px; border-radius:20px; background:var(--soft); color:var(--accent); margin-right:6px; vertical-align:2px; }
+  .res .hash { color:var(--muted); font:13px ui-monospace, Consolas, monospace; }
+  .res .check { grid-column:1 / -1; font-size:15px; }
+  .res .del { grid-row:1 / 3; grid-column:2; align-self:start; }
+  .check.ok { color:var(--ok); }
+  .check.warn { color:var(--warn); }
+  .check.wait { color:var(--muted); }
+  .progress { display:grid; gap:4px; margin:8px 0; font-size:14px; color:var(--muted); }
+  progress { width:100%; height:10px; accent-color:var(--accent); }
+  /* настройки */
+  .srow { display:grid; grid-template-columns:minmax(120px, 38%) 1fr 44px; gap:8px; align-items:center; margin-bottom:8px; }
+  .srow .lbl { font-weight:500; }
+  .srow .lbl small { display:block; color:var(--muted); font-weight:400; font-size:12px; }
+  .srow button { padding:0; }
+  @media (max-width:480px) { .srow { grid-template-columns:1fr 44px; } .srow .lbl, .srow .key { grid-column:1 / -1; } }
+  .check-line { display:flex; gap:10px; align-items:flex-start; font-weight:500; margin:8px 0; cursor:pointer; }
+  .check-line input { width:22px; height:22px; margin:2px 0 0; accent-color:var(--accent); flex:none; }
+  details > summary { cursor:pointer; font-weight:600; font-size:17px; }
+  pre { white-space:pre-wrap; word-break:break-all; background:var(--bg); padding:10px; border-radius:10px; font-size:12px; max-height:300px; overflow:auto; margin:0; }
+  /* нижняя панель, уведомления, перетаскивание */
+  .bar { position:fixed; left:0; right:0; bottom:0; background:var(--card); border-top:1px solid var(--line); padding:12px 24px; display:flex; gap:12px; align-items:center; justify-content:flex-end; flex-wrap:wrap; box-shadow:0 -4px 16px rgba(0,0,0,.08); z-index:5; }
+  .bar #dirty { margin-right:auto; color:var(--warn); font-weight:500; }
+  #toast { position:fixed; left:50%; bottom:96px; transform:translateX(-50%); background:var(--text); color:var(--bg); padding:12px 20px; border-radius:12px; font-weight:500; max-width:calc(100% - 32px); opacity:0; pointer-events:none; transition:opacity .2s; z-index:10; }
+  #toast.show { opacity:1; }
+  #toast.err { background:var(--danger); color:#fff; }
+  #overlay { position:fixed; inset:0; background:rgba(59,111,224,.85); color:#fff; font-size:28px; font-weight:700; display:none; place-items:center; z-index:20; pointer-events:none; }
+  body.dragging #overlay { display:grid; }
+  @media (max-width:600px) {
+    body { padding-bottom:120px; }
+    .imgcard img { max-height:28vh; }
+    .bar { padding:8px 12px; gap:8px; }
+    .bar #dirty { flex-basis:100%; font-size:13px; text-align:center; }
+    .bar #dirty:empty { display:none; }
+    .bar button { flex:1; padding:8px; font-size:15px; }
+    #toast { bottom:130px; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1 data-i18n="title"></h1>
+    <p data-i18n="subtitle"></p>
+  </div>
+  <div class="toggles">
+    <button id="langBtn" type="button"></button>
+    <button id="themeBtn" type="button"></button>
+  </div>
+</header>
+
+<main>
+  <section id="empty" class="empty">
+    <div class="dropcard" id="drop" role="button" tabindex="0" data-i18n-aria="pick">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.8"/><path d="m21 15-5-5L5 21"/></svg>
+      <h2 data-i18n="dropTitle"></h2>
+      <p data-i18n="or"></p>
+      <button class="primary big" id="pickBtn" type="button" data-i18n="pick"></button>
+      <p class="small" data-i18n="dropNote"></p>
+    </div>
+    <ol class="steps">
+      <li data-i18n-html="step1"></li>
+      <li data-i18n-html="step2"></li>
+      <li data-i18n-html="step3"></li>
+    </ol>
+  </section>
+
+  <section id="workspace" class="workspace" hidden>
+    <aside class="card imgcard">
+      <img id="preview" alt="" data-i18n-alt="previewAlt">
+      <dl id="info"></dl>
+      <button id="otherBtn" type="button" data-i18n="other"></button>
+    </aside>
+    <div class="col">
+      <div id="formatNote" class="note" hidden></div>
+
+      <div class="card">
+        <div class="card-head"><h2 data-i18n="posTitle"></h2><button type="button" data-copy="pos" data-i18n="copy"></button></div>
+        <p class="help" data-i18n="posHelp"></p>
+        <textarea id="pos" rows="6" data-i18n-aria="posTitle"></textarea>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2 data-i18n="negTitle"></h2><button type="button" data-copy="neg" data-i18n="copy"></button></div>
+        <p class="help" data-i18n="negHelp"></p>
+        <textarea id="neg" rows="4" data-i18n-aria="negTitle"></textarea>
+      </div>
+
+      <div class="card">
+        <h2 data-i18n="resTitle"></h2>
+        <p class="help" data-i18n="resHelp"></p>
+        <div id="resources"></div>
+        <div id="hashBox" class="progress" hidden><span id="hashLabel"></span><progress id="hashBar" max="1" value="0"></progress></div>
+        <button id="addModelBtn" type="button" data-i18n="addModel"></button>
+        <p class="help small" data-i18n="addModelHelp"></p>
+      </div>
+
+      <div class="card">
+        <h2 data-i18n="setTitle"></h2>
+        <p class="help" data-i18n="setHelp"></p>
+        <div id="settings"></div>
+        <button id="addRow" type="button" data-i18n="addSetting"></button>
+      </div>
+
+      <div class="card" id="comfyCard" hidden>
+        <h2 data-i18n="comfyTitle"></h2>
+        <p class="help" data-i18n="comfyHelp"></p>
+        <label class="check-line"><input type="checkbox" id="keepWf" checked> <span data-i18n="keepWf"></span></label>
+        <p class="help small" data-i18n="keepWfHelp"></p>
+        <button id="wfBtn" type="button" data-i18n="wfDownload"></button>
+      </div>
+
+      <details class="card">
+        <summary data-i18n="advanced"></summary>
+        <h3 data-i18n="rawTitle"></h3>
+        <textarea id="raw" rows="6" readonly data-i18n-aria="rawTitle"></textarea>
+        <h3 data-i18n="origTitle"></h3>
+        <pre id="orig"></pre>
+      </details>
+    </div>
+  </section>
+</main>
+
+<div class="bar" id="bar" hidden>
+  <span id="dirty"></span>
+  <button id="copyBtn" type="button" data-i18n="copyAll"></button>
+  <button id="saveBtn" class="primary big" type="button" data-i18n="save"></button>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="overlay" data-i18n="dropHere"></div>
+<input type="file" id="imgInput" accept="image/png,image/jpeg,image/webp" hidden>
+<input type="file" id="modelInput" accept=".safetensors" multiple hidden>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const td = new TextDecoder(), te = new TextEncoder();
+
+// ---------- байтовые утилиты ----------
+function latin1(b) { let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return s; }
+function tryUtf8(b) { try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { return latin1(b); } }
+function concat(parts) {
+  let n = 0; for (const p of parts) n += p.length;
+  const out = new Uint8Array(n); let o = 0;
+  for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
+}
+const u32be = (b, o) => (b[o] << 24 | b[o + 1] << 16 | b[o + 2] << 8 | b[o + 3]) >>> 0;
+const u32le = (b, o) => (b[o] | b[o + 1] << 8 | b[o + 2] << 16 | b[o + 3] << 24) >>> 0;
+const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b) { let c = ~0; for (let i = 0; i < b.length; i++) c = CRC_TABLE[(c ^ b[i]) & 255] ^ (c >>> 8); return (~c) >>> 0; }
+async function inflate(b) { return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()); }
+
+// ---------- PNG ----------
+const COMFY_KEYS = ['prompt', 'workflow'];
+function pngChunks(b) {
+  const out = []; let o = 8;
+  while (o + 12 <= b.length) {
+    const len = u32be(b, o), type = latin1(b.subarray(o + 4, o + 8));
+    out.push({ type, start: o, data: b.subarray(o + 8, o + 8 + len), end: o + 12 + len });
+    o += 12 + len;
+    if (type === 'IEND') break;
+  }
+  return out;
+}
+const pngKey = d => latin1(d.subarray(0, d.indexOf(0)));
+async function readPngText(b) {
+  const t = {};
+  for (const c of pngChunks(b)) {
+    const d = c.data, z = d.indexOf(0);
+    if (c.type === 'tEXt') t[pngKey(d)] = tryUtf8(d.subarray(z + 1));
+    else if (c.type === 'zTXt') t[pngKey(d)] = tryUtf8(await inflate(d.subarray(z + 2)));
+    else if (c.type === 'iTXt') {
+      let p = d.indexOf(0, z + 3) + 1; p = d.indexOf(0, p) + 1;
+      const txt = d.subarray(p);
+      t[pngKey(d)] = td.decode(d[z + 1] ? await inflate(txt) : txt);
+    }
+  }
+  return t;
+}
+function pngChunk(type, data) {
+  const body = concat([te.encode(type), data]), out = new Uint8Array(body.length + 8), dv = new DataView(out.buffer);
+  dv.setUint32(0, data.length); out.set(body, 4); dv.setUint32(body.length + 4, crc32(body));
+  return out;
+}
+// keepWorkflow=false дополнительно убирает схему ComfyUI (чанки prompt/workflow)
+function writePng(b, text, { keepWorkflow = true } = {}) {
+  const key = te.encode('parameters');
+  const chunk = /^[\x00-\xff]*$/.test(text)
+    ? pngChunk('tEXt', concat([key, [0], Uint8Array.from(text, c => c.charCodeAt(0))]))
+    : pngChunk('iTXt', concat([key, [0, 0, 0, 0, 0], te.encode(text)]));
+  const drop = new Set(['parameters', ...(keepWorkflow ? [] : COMFY_KEYS)]);
+  const parts = [b.subarray(0, 8)]; let inserted = false;
+  for (const c of pngChunks(b)) {
+    if (['tEXt', 'zTXt', 'iTXt'].includes(c.type) && drop.has(pngKey(c.data))) continue;
+    if (!inserted && (c.type === 'IDAT' || c.type === 'IEND')) { parts.push(chunk); inserted = true; }
+    parts.push(b.subarray(c.start, c.end));
+  }
+  return concat(parts);
+}
+
+// ---------- EXIF (JPEG и WEBP) ----------
+function decodeUserComment(v, le) {
+  const head = latin1(v.subarray(0, 8)), body = v.subarray(8);
+  if (head.startsWith('UNICODE')) {
+    let be = !le;
+    if (body.length > 1 && body[0] === 0 && body[1] !== 0) be = true;
+    else if (body.length > 1 && body[1] === 0 && body[0] !== 0) be = false;
+    return new TextDecoder(be ? 'utf-16be' : 'utf-16le').decode(body).replace(/\0+$/, '');
+  }
+  return tryUtf8(head.startsWith('ASCII') || head === '\0'.repeat(8) ? body : v).replace(/\0+$/, '');
+}
+// fields — найденные тексты; extras — теги IFD0 вида "workflow:{...}", как их пишет ComfyUI
+function parseExif(t) {
+  if (latin1(t.subarray(0, 4)) === 'Exif') t = t.subarray(6);
+  const fields = {}, extras = [], le = t[0] === 0x49, dv = new DataView(t.buffer, t.byteOffset, t.byteLength);
+  const u16 = o => dv.getUint16(o, le), u32 = o => dv.getUint32(o, le);
+  const SIZES = [0, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8];
+  const readIfd = (off, depth) => {
+    if (depth > 2) return;
+    const n = u16(off);
+    for (let i = 0; i < n; i++) {
+      const e = off + 2 + i * 12, tag = u16(e), type = u16(e + 2), cnt = u32(e + 4);
+      const size = cnt * (SIZES[type] || 1), vo = size <= 4 ? e + 8 : u32(e + 8), val = t.subarray(vo, vo + size);
+      if (tag === 0x8769) { readIfd(u32(e + 8), depth + 1); continue; }
+      if (tag === 0x9286) { fields.UserComment = decodeUserComment(val, le); continue; }
+      if (depth === 0 && type === 2) {
+        const s = tryUtf8(val).replace(/\0+$/, ''), m = /^(\w+):\s*([{[][\s\S]*)$/.exec(s);
+        if (m) { extras.push({ tag, value: s }); fields[m[1]] = m[2]; }
+        else if (tag === 0x010E) fields.ImageDescription = s;
+      }
+    }
+  };
+  try { readIfd(u32(4), 0); } catch (e) { console.warn('EXIF:', e); }
+  return { fields, extras };
+}
+// TIFF: IFD0 (доп. текстовые теги + ссылка на Exif IFD) -> Exif IFD -> UserComment (UNICODE, UTF-16BE), как у A1111
+function buildExif(text, extras = []) {
+  const uc = new Uint8Array(8 + text.length * 2);
+  uc.set(te.encode('UNICODE\0'));
+  for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); uc[8 + i * 2] = c >> 8; uc[9 + i * 2] = c & 255; }
+  const e0 = extras.map(e => ({ tag: e.tag, data: concat([te.encode(e.value), [0]]) })).sort((a, b) => a.tag - b.tag);
+  const n0 = e0.length + 1;
+  let off = 8 + 2 + 12 * n0 + 4;
+  for (const e of e0) if (e.data.length > 4) { e.off = off; off += e.data.length + (e.data.length & 1); }
+  const exifIfd = off, ucOff = exifIfd + 18;
+  const out = new Uint8Array(ucOff + uc.length), dv = new DataView(out.buffer);
+  out.set([0x4D, 0x4D, 0, 0x2A]); dv.setUint32(4, 8);
+  dv.setUint16(8, n0); let p = 10;
+  for (const e of e0) {
+    dv.setUint16(p, e.tag); dv.setUint16(p + 2, 2); dv.setUint32(p + 4, e.data.length);
+    if (e.data.length > 4) { dv.setUint32(p + 8, e.off); out.set(e.data, e.off); } else out.set(e.data, p + 8);
+    p += 12;
+  }
+  dv.setUint16(p, 0x8769); dv.setUint16(p + 2, 4); dv.setUint32(p + 4, 1); dv.setUint32(p + 8, exifIfd); dv.setUint32(p + 12, 0);
+  dv.setUint16(exifIfd, 1); dv.setUint16(exifIfd + 2, 0x9286); dv.setUint16(exifIfd + 4, 7); dv.setUint32(exifIfd + 6, uc.length); dv.setUint32(exifIfd + 10, ucOff); dv.setUint32(exifIfd + 14, 0);
+  out.set(uc, ucOff);
+  return out;
+}
+
+// ---------- JPEG ----------
+function jpegSegments(b) {
+  const segs = []; let o = 2;
+  while (o + 4 <= b.length && b[o] === 0xFF) {
+    const m = b[o + 1];
+    if (m === 0xFF) { o++; continue; }
+    if (m === 0x01 || (m >= 0xD0 && m <= 0xD8)) { o += 2; continue; }
+    const len = b[o + 2] << 8 | b[o + 3];
+    segs.push({ m, start: o, data: b.subarray(o + 4, o + 2 + len), end: o + 2 + len });
+    if (m === 0xDA) break;
+    o += 2 + len;
+  }
+  return segs;
+}
+const isExifSeg = s => s.m === 0xE1 && latin1(s.data.subarray(0, 4)) === 'Exif';
+function writeJpeg(b, text, { extras = [] } = {}) {
+  const exif = concat([te.encode('Exif\0\0'), buildExif(text, extras)]), len = exif.length + 2;
+  if (len > 0xFFFF) throw new Error(extras.length ? 'err.jpegWorkflow' : 'err.jpegLong');
+  const app1 = concat([[0xFF, 0xE1, len >> 8, len & 255], exif]);
+  const segs = jpegSegments(b), sos = segs.find(s => s.m === 0xDA);
+  if (!sos) throw new Error('err.jpegBroken');
+  const parts = [b.subarray(0, 2)]; let inserted = false;
+  for (const s of segs) {
+    if (s === sos) break;
+    if (!inserted && s.m !== 0xE0) { parts.push(app1); inserted = true; }
+    if (!isExifSeg(s)) parts.push(b.subarray(s.start, s.end));
+  }
+  if (!inserted) parts.push(app1);
+  parts.push(b.subarray(sos.start));
+  return concat(parts);
+}
+
+// ---------- WEBP ----------
+function webpChunks(b) {
+  const out = []; let o = 12;
+  while (o + 8 <= b.length) {
+    const type = latin1(b.subarray(o, o + 4)), len = u32le(b, o + 4);
+    out.push({ type, start: o, data: b.subarray(o + 8, o + 8 + len), end: Math.min(b.length, o + 8 + len + (len & 1)) });
+    o += 8 + len + (len & 1);
+  }
+  return out;
+}
+function riffChunk(type, data) {
+  const h = new Uint8Array(8); h.set(te.encode(type)); new DataView(h.buffer).setUint32(4, data.length, true);
+  return concat(data.length & 1 ? [h, data, [0]] : [h, data]);
+}
+function writeWebp(b, text, { extras = [] } = {}) {
+  const chunks = webpChunks(b).filter(c => c.type !== 'EXIF');
+  const parts = [];
+  if (!chunks.some(c => c.type === 'VP8X')) {
+    // простой WebP: нужен расширенный заголовок VP8X, чтобы прикрепить EXIF
+    const img = chunks.find(c => c.type === 'VP8 ' || c.type === 'VP8L');
+    if (!img) throw new Error('err.webp');
+    const d = img.data; let w, h;
+    if (img.type === 'VP8 ') { w = (d[6] | d[7] << 8) & 0x3fff; h = (d[8] | d[9] << 8) & 0x3fff; }
+    else { const bits = u32le(d, 1); w = (bits & 0x3fff) + 1; h = ((bits >>> 14) & 0x3fff) + 1; }
+    const x = new Uint8Array(10);
+    x[0] = 0x08 | (img.type === 'VP8L' ? 0x10 : 0);
+    x[4] = (w - 1) & 255; x[5] = (w - 1) >> 8 & 255; x[6] = (w - 1) >> 16;
+    x[7] = (h - 1) & 255; x[8] = (h - 1) >> 8 & 255; x[9] = (h - 1) >> 16;
+    parts.push(riffChunk('VP8X', x));
+  }
+  for (const c of chunks) {
+    if (c.type === 'VP8X') { const x = c.data.slice(); x[0] |= 0x08; parts.push(riffChunk('VP8X', x)); }
+    else parts.push(b.subarray(c.start, c.end));
+  }
+  parts.push(riffChunk('EXIF', buildExif(text, extras)));
+  const body = concat(parts), hdr = new Uint8Array(12);
+  hdr.set(te.encode('RIFF')); new DataView(hdr.buffer).setUint32(4, body.length + 4, true); hdr.set(te.encode('WEBP'), 8);
+  return concat([hdr, body]);
+}
+
+// ---------- чтение файла ----------
+async function readMetadata(b) {
+  const sig = latin1(b.subarray(0, 12));
+  if (sig.startsWith('\x89PNG')) return { type: 'png', raw: await readPngText(b), extras: [] };
+  const raw = {}, extras = [];
+  const addExif = d => { const r = parseExif(d); Object.assign(raw, r.fields); extras.push(...r.extras); };
+  if (b[0] === 0xFF && b[1] === 0xD8) {
+    for (const s of jpegSegments(b)) {
+      if (isExifSeg(s)) addExif(s.data);
+      else if (s.m === 0xFE) raw.Comment = tryUtf8(s.data);
+    }
+    return { type: 'jpeg', raw, extras };
+  }
+  if (sig.startsWith('RIFF') && sig.slice(8) === 'WEBP') {
+    for (const c of webpChunks(b)) if (c.type === 'EXIF') addExif(c.data);
+    return { type: 'webp', raw, extras };
+  }
+  throw new Error('err.notImage');
+}
+
+// ---------- формат A1111 ----------
+const RE_PARAM = /\s*(\w[\w \-\/]+):\s*("(?:\\.|[^\\"])+"|[^,]*)(?:,|$)/g;
+function unquote(v) { if (v.length > 1 && v[0] === '"' && v.endsWith('"')) { try { return JSON.parse(v); } catch {} } return v; }
+function parseA1111(text) {
+  const lines = text.trim().split('\n');
+  let settings = [];
+  const m = [...lines[lines.length - 1].matchAll(RE_PARAM)];
+  if (m.length >= 3) { lines.pop(); settings = m.map(x => [x[1].trim(), unquote(x[2].trim())]); }
+  const pos = [], neg = []; let inNeg = false;
+  for (const l of lines) {
+    if (l.startsWith('Negative prompt:')) { inNeg = true; neg.push(l.slice(16).trimStart()); }
+    else (inNeg ? neg : pos).push(l);
+  }
+  return { pos: pos.join('\n').trim(), neg: neg.join('\n').trim(), settings };
+}
+const quote = v => /[,\n:]/.test(v) ? JSON.stringify(v) : v;
+function buildA1111(s) {
+  let out = s.pos;
+  if (s.neg) out += '\nNegative prompt: ' + s.neg;
+  const st = s.settings.filter(([k, v]) => k.trim() && v !== '').map(([k, v]) => `${k.trim()}: ${quote(v)}`).join(', ');
+  if (st) out += '\n' + st;
+  return out;
+}
+
+// ---------- конвертация из других форматов (только базовые поля) ----------
+const baseName = p => String(p).split(/[\\/]/).pop().replace(/\.(safetensors|ckpt|pt)$/i, '');
+function compact(list) { return list.filter(([, v]) => v !== undefined && v !== null && v !== '' && !Array.isArray(v) && typeof v !== 'object').map(([k, v]) => [k, String(v)]); }
+function fromComfy(json) {
+  const nodes = JSON.parse(json), all = Object.values(nodes);
+  const ks = all.find(n => n.inputs && 'steps' in n.inputs && ('seed' in n.inputs || 'noise_seed' in n.inputs));
+  const text = ref => {
+    let n = Array.isArray(ref) ? nodes[ref[0]] : null;
+    for (let i = 0; n && i < 10; i++) {
+      const t = n.inputs?.text ?? n.inputs?.text_g;
+      if (typeof t === 'string') return t;
+      const next = Object.values(n.inputs || {}).find(Array.isArray);
+      n = next ? nodes[next[0]] : null;
+    }
+    return '';
+  };
+  const ki = ks?.inputs || {}, latent = all.find(n => n.inputs && 'width' in n.inputs && 'height' in n.inputs && 'batch_size' in n.inputs)?.inputs;
+  const ckpt = all.find(n => n.inputs?.ckpt_name)?.inputs.ckpt_name;
+  return {
+    pos: text(ki.positive), neg: text(ki.negative),
+    settings: compact([['Steps', ki.steps], ['Sampler', ki.sampler_name], ['Schedule type', ki.scheduler], ['CFG scale', ki.cfg],
+      ['Seed', ki.seed ?? ki.noise_seed], ['Size', latent && typeof latent.width === 'number' ? `${latent.width}x${latent.height}` : ''],
+      ['Model', ckpt ? baseName(ckpt) : '']]),
+  };
+}
+function fromNovelAI(json) {
+  const j = JSON.parse(json);
+  return { pos: j.prompt || '', neg: j.uc || '', settings: compact([['Steps', j.steps], ['Sampler', j.sampler], ['CFG scale', j.scale], ['Seed', j.seed], ['Size', j.width ? `${j.width}x${j.height}` : '']]) };
+}
+function fromInvoke(json) {
+  const j = JSON.parse(json);
+  return { pos: j.positive_prompt || '', neg: j.negative_prompt || '', settings: compact([['Steps', j.steps], ['Sampler', j.scheduler], ['CFG scale', j.cfg_scale], ['Seed', j.seed], ['Size', j.width ? `${j.width}x${j.height}` : ''], ['Model', j.model?.name || j.model?.model_name]]) };
+}
+function interpret(raw) {
+  const isJson = v => typeof v === 'string' && /^\s*[{[]/.test(v);
+  const tries = [
+    ['A1111 / Forge', raw.parameters, parseA1111],
+    ['A1111 / Forge', raw.UserComment && !isJson(raw.UserComment) ? raw.UserComment : null, parseA1111],
+    ['InvokeAI', raw.invokeai_metadata, fromInvoke],
+    ['NovelAI', isJson(raw.Comment) ? raw.Comment : null, fromNovelAI],
+    ['ComfyUI', raw.prompt, fromComfy],
+    ['ComfyUI', isJson(raw.UserComment) ? raw.UserComment : null, fromComfy],
+  ];
+  for (const [src, val, fn] of tries) {
+    if (!val) continue;
+    try { return { src, ...fn(val) }; } catch (e) { console.warn(src, e); }
+  }
+  const any = raw.ImageDescription || raw.Description || raw.Comment || raw.UserComment;
+  if (any) return { src: 'unknown', pos: any, neg: '', settings: [] };
+  return { src: null, pos: '', neg: '', settings: [] };
+}
+// Схема ComfyUI для отдельного файла: предпочитаем полный workflow, иначе API-формат prompt
+function comfyWorkflow(raw) {
+  for (const v of [raw.workflow, raw.prompt]) {
+    if (!v) continue;
+    try { JSON.parse(v); return v; } catch {}
+  }
+  return null;
+}
+
+// ---------- SHA-256 потоково (работает и для файлов > 2 ГБ, без внешних библиотек) ----------
+const K256 = new Int32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
+async function sha256File(file, onProgress) {
+  const H = new Int32Array([0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]);
+  const W = new Int32Array(64);
+  const compress = (d, end) => {
+    let h0 = H[0], h1 = H[1], h2 = H[2], h3 = H[3], h4 = H[4], h5 = H[5], h6 = H[6], h7 = H[7];
+    for (let o = 0; o < end; o += 64) {
+      for (let i = 0; i < 16; i++) { const j = o + i * 4; W[i] = d[j] << 24 | d[j + 1] << 16 | d[j + 2] << 8 | d[j + 3]; }
+      for (let i = 16; i < 64; i++) {
+        const x = W[i - 15], y = W[i - 2];
+        W[i] = (((x >>> 7 | x << 25) ^ (x >>> 18 | x << 14) ^ (x >>> 3)) + W[i - 16] + ((y >>> 17 | y << 15) ^ (y >>> 19 | y << 13) ^ (y >>> 10)) + W[i - 7]) | 0;
+      }
+      let a = h0, b = h1, c = h2, dd = h3, e = h4, f = h5, g = h6, h = h7;
+      for (let i = 0; i < 64; i++) {
+        const t1 = (h + ((e >>> 6 | e << 26) ^ (e >>> 11 | e << 21) ^ (e >>> 25 | e << 7)) + ((e & f) ^ (~e & g)) + K256[i] + W[i]) | 0;
+        const t2 = (((a >>> 2 | a << 30) ^ (a >>> 13 | a << 19) ^ (a >>> 22 | a << 10)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+        h = g; g = f; f = e; e = (dd + t1) | 0; dd = c; c = b; b = a; a = (t1 + t2) | 0;
+      }
+      h0 = (h0 + a) | 0; h1 = (h1 + b) | 0; h2 = (h2 + c) | 0; h3 = (h3 + dd) | 0; h4 = (h4 + e) | 0; h5 = (h5 + f) | 0; h6 = (h6 + g) | 0; h7 = (h7 + h) | 0;
+    }
+    H.set([h0, h1, h2, h3, h4, h5, h6, h7]);
+  };
+  const size = file.size, STEP = 1 << 24; let off = 0;
+  while (size - off >= 64) {
+    const n = Math.min(STEP, Math.floor((size - off) / 64) * 64);
+    compress(new Uint8Array(await file.slice(off, off + n).arrayBuffer()), n);
+    off += n;
+    onProgress?.(off / size);
+  }
+  const rest = new Uint8Array(await file.slice(off).arrayBuffer());
+  const tail = new Uint8Array(rest.length < 56 ? 64 : 128), dv = new DataView(tail.buffer), bits = size * 8;
+  tail.set(rest); tail[rest.length] = 0x80;
+  dv.setUint32(tail.length - 8, Math.floor(bits / 2 ** 32)); dv.setUint32(tail.length - 4, bits >>> 0);
+  compress(tail, tail.length);
+  return Array.from(H, x => (x >>> 0).toString(16).padStart(8, '0')).join('');
+}
+
+// ---------- проверка на CivitAI ----------
+const civCache = new Map();
+const civitaiSearch = q => `https://civitai.com/search/models?query=${encodeURIComponent(q)}`;
+function civitaiCheck(hash) {
+  const k = hash.toLowerCase();
+  if (!civCache.has(k)) civCache.set(k, (async () => {
+    try {
+      const r = await fetch(`https://civitai.com/api/v1/model-versions/by-hash/${k}`);
+      if (r.status === 404) return { kind: 'missing' };
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const j = await r.json();
+      return { kind: 'found', url: `https://civitai.com/models/${j.modelId}?modelVersionId=${j.id}`, title: j.model?.name || 'модель', version: j.name, base: j.baseModel, type: j.model?.type };
+    } catch (e) {
+      civCache.delete(k); // при обрыве связи даём проверить ещё раз
+      return { kind: 'offline' };
+    }
+  })());
+  return civCache.get(k);
+}
+
+// ---------- состояние и интерфейс ----------
+const state = { file: null, bytes: null, type: null, pos: '', neg: '', settings: [], extras: [], workflow: null, dirty: false, raw: {}, src: null, dims: '' };
+const RES_KEYS = [['Lora hashes', 'lora'], ['TI hashes', 'embedding']];
+const HIDDEN = new Set(['Model', 'Model hash', ...RES_KEYS.map(r => r[0])]);
+const CIVITAI_TYPES = { model: ['Checkpoint'], lora: ['LORA', 'LoCon', 'DoRA'], embedding: ['TextualInversion'] };
+
+// ---------- языки ----------
+const LABELS = {
+  'Steps': { ru: ['Шаги', 'Сколько раз нейросеть уточняла картинку. Обычно 20–40.'], en: ['Steps', 'How many times the AI refined the image. Usually 20–40.'] },
+  'Sampler': { ru: ['Сэмплер', 'Способ, которым нейросеть рисует картинку.'], en: ['Sampler', 'The method the AI uses to draw the image.'] },
+  'Schedule type': { ru: ['Планировщик', 'Как распределяются шаги генерации.'], en: ['Scheduler', 'How the generation steps are spread out.'] },
+  'CFG scale': { ru: ['Сила промпта (CFG)', 'Насколько строго следовать тексту. Обычно 4–8.'], en: ['Prompt strength (CFG)', 'How strictly to follow the text. Usually 4–8.'] },
+  'Seed': { ru: ['Сид', 'Число, от которого зависит случайность. Тот же сид и настройки дают ту же картинку.'], en: ['Seed', 'The number behind the randomness. Same seed and settings give the same image.'] },
+  'Size': { ru: ['Размер', 'Ширина × высота в пикселях.'], en: ['Size', 'Width × height in pixels.'] },
+  'Denoising strength': { ru: ['Сила изменения', 'Насколько сильно перерисовывать исходную картинку (0–1).'], en: ['Change strength', 'How much to redraw the source image (0–1).'] },
+  'Clip skip': { ru: ['Clip skip', 'Сколько последних слоёв текстового кодировщика пропустить.'], en: ['Clip skip', 'How many final layers of the text encoder to skip.'] },
+  'Hires upscale': { ru: ['Увеличение', 'Во сколько раз увеличена картинка на втором проходе.'], en: ['Upscale', 'How many times the image was enlarged in the second pass.'] },
+  'Hires upscaler': { ru: ['Способ увеличения', 'Чем увеличивалась картинка.'], en: ['Upscaler', 'What was used to enlarge the image.'] },
+  'Hires steps': { ru: ['Шаги увеличения', 'Шаги второго прохода.'], en: ['Upscale steps', 'Steps of the second pass.'] },
+  'VAE': { ru: ['VAE', 'Модуль, переводящий результат в обычные пиксели.'], en: ['VAE', 'The part that turns the result into regular pixels.'] },
+  'Version': { ru: ['Версия программы', 'Чем сделана картинка.'], en: ['App version', 'What the image was made with.'] },
+};
+const I18N = {
+  ru: {
+    title: 'Метаданные AI-картинки',
+    subtitle: 'Узнайте и измените, с каким текстом и настройками нейросеть сделала изображение.',
+    switchLang: 'English', themeDark: 'Тёмная тема', themeLight: 'Светлая тема',
+    pick: 'Выбрать картинку', dropTitle: 'Перетащите картинку сюда', or: 'или',
+    dropNote: 'Подходят PNG, JPG и WEBP. Картинка никуда не отправляется: всё работает прямо в браузере.',
+    step1: '<b>Откройте картинку</b>, сделанную нейросетью.',
+    step2: '<b>Посмотрите или поправьте</b> текст, модели и настройки.',
+    step3: '<b>Нажмите «Сохранить картинку»</b>: файл с правками скачается.',
+    previewAlt: 'Открытая картинка', other: 'Открыть другую картинку',
+    posTitle: 'Что нарисовать', posHelp: 'Описание картинки для нейросети (позитивный промпт).',
+    negTitle: 'Чего избегать', negHelp: 'Что нейросеть должна не рисовать (негативный промпт). Можно оставить пустым.',
+    copy: 'Копировать',
+    resTitle: 'Модели и LoRA', resHelp: 'Чем сделана картинка. Каждую модель проверяем на сайте CivitAI по её отпечатку (хэшу).',
+    addModel: '+ Добавить модель или LoRA',
+    addModelHelp: 'Выберите файл .safetensors на компьютере или перетащите его в окно. Отпечаток считается у вас, сам файл никуда не загружается. Большие модели обрабатываются до минуты.',
+    setTitle: 'Настройки генерации', setHelp: 'Под каждым названием есть короткое пояснение. Если не уверены, лучше не трогать.',
+    addSetting: '+ Добавить настройку',
+    comfyTitle: 'Схема ComfyUI',
+    comfyHelp: 'В картинке есть полная схема (workflow) из ComfyUI. Перетащите картинку или файл схемы в ComfyUI, и схема откроется целиком.',
+    keepWf: 'Оставить схему в сохранённой картинке',
+    keepWfHelp: 'Некоторые сайты показывают схему вместо исправленного текста. Если важнее ваши правки, снимите галочку и сохраните схему отдельным файлом.',
+    wfDownload: 'Скачать схему (.json)',
+    advanced: 'Для продвинутых', rawTitle: 'Итоговый текст (формат A1111 / Forge)', origTitle: 'Исходные метаданные файла',
+    copyAll: 'Копировать всё', save: 'Сохранить картинку', dropHere: 'Отпустите файл',
+    dirty: 'Есть несохранённые изменения',
+    copied: 'Скопировано', copyFail: 'Не удалось скопировать. Выделите текст и нажмите Ctrl+C.',
+    saved: 'Готово! Картинка скачана (обычно в папку «Загрузки»).',
+    wfSaved: 'Схема скачана. Перетащите этот файл в окно ComfyUI, чтобы открыть её.',
+    added: 'Добавлено: {name}', notModel: '«{name}» не похож на файл модели .safetensors.',
+    openFirst: 'Сначала откройте картинку, а потом добавляйте модели.',
+    hashing: 'Считаю отпечаток «{name}»…', hashingPct: 'Считаю отпечаток «{name}»: {pct}%',
+    discard: 'Есть несохранённые изменения. Открыть другую картинку без сохранения?',
+    noteNone: 'В этой картинке нет данных о генерации. Можно заполнить поля вручную и сохранить.',
+    noteUnknown: 'Данные записаны в незнакомом формате, поэтому показываем их как есть.',
+    noteComfy: 'Картинка сделана в ComfyUI. Ниже основное: текст и главные настройки. Полная схема никуда не денется, см. блок «Схема ComfyUI».',
+    noteOther: 'Картинка сделана в {src}. Показаны основные данные. При сохранении они запишутся в самом распространённом формате (A1111).',
+    infoFile: 'Файл', infoFormat: 'Формат', infoWeight: 'Объём', infoDims: 'Размер', kb: 'КБ', mb: 'МБ',
+    origEmpty: '(пусто)', resNone: 'Модели не указаны.',
+    remove: 'Убрать', removeTitle: 'Убрать «{name}» из метаданных', unnamed: '(без имени)', hashLabel: 'отпечаток: {hash}',
+    kind_model: 'Модель', kind_lora: 'LoRA', kind_embedding: 'Эмбеддинг',
+    searchByName: 'поискать по имени',
+    chkNoHash: 'Нет отпечатка (хэша), поэтому проверить нельзя. Можно {search}.',
+    chkBadHash: 'Отпечаток записан неправильно. Можно {search}.',
+    chkWait: 'Проверяю на CivitAI…',
+    chkFound: '✓ Есть на CivitAI: {link}{extra}', chkVersion: 'версия {v}',
+    chkType: '. Внимание: на сайте это {type}, а не {kind}.',
+    chkMissing: 'Не найдено на CivitAI: модель могли удалить, или её там не было. Можно {search}.',
+    chkOffline: 'Не удалось связаться с CivitAI. Проверьте интернет. {retry}', retry: 'Проверить ещё раз',
+    valuePh: 'Значение', namePh: 'Название', delSetting: 'Удалить настройку «{name}»', newSetting: 'новая настройка',
+    'err.jpegWorkflow': 'В JPEG не помещается схема ComfyUI. Снимите галочку «Оставить схему» и сохраните схему отдельным файлом.',
+    'err.jpegLong': 'Текст слишком длинный для JPEG (максимум около 32 тысяч символов).',
+    'err.jpegBroken': 'Файл JPEG повреждён.', 'err.webp': 'Не удалось разобрать файл WEBP.',
+    'err.notImage': 'Это не картинка PNG, JPG или WEBP.', 'err.read': 'Не получилось прочитать файл. Возможно, он повреждён.',
+  },
+  en: {
+    title: 'AI Image Metadata',
+    subtitle: 'See and change the text and settings an AI used to create an image.',
+    switchLang: 'Русский', themeDark: 'Dark theme', themeLight: 'Light theme',
+    pick: 'Choose an image', dropTitle: 'Drag an image here', or: 'or',
+    dropNote: 'PNG, JPG and WEBP are supported. Your image is never uploaded: everything runs right in your browser.',
+    step1: '<b>Open an image</b> made by an AI.',
+    step2: '<b>Look through or edit</b> the text, models and settings.',
+    step3: '<b>Click “Save image”</b>: the edited file will be downloaded.',
+    previewAlt: 'Opened image', other: 'Open another image',
+    posTitle: 'What to draw', posHelp: 'The description of the image for the AI (positive prompt).',
+    negTitle: 'What to avoid', negHelp: 'What the AI should not draw (negative prompt). Can be left empty.',
+    copy: 'Copy',
+    resTitle: 'Models and LoRAs', resHelp: 'What the image was made with. Each model is checked on CivitAI by its fingerprint (hash).',
+    addModel: '+ Add a model or LoRA',
+    addModelHelp: 'Choose a .safetensors file on your computer or drag it into the window. The fingerprint is calculated on your side and the file is never uploaded. Large models can take up to a minute.',
+    setTitle: 'Generation settings', setHelp: 'Each name has a short explanation below it. If unsure, better leave it as is.',
+    addSetting: '+ Add a setting',
+    comfyTitle: 'ComfyUI workflow',
+    comfyHelp: 'This image contains a full ComfyUI workflow. Drag the image or the workflow file into ComfyUI and the whole workflow will open.',
+    keepWf: 'Keep the workflow in the saved image',
+    keepWfHelp: 'Some websites show the workflow instead of your edited text. If your edits matter more, untick this and save the workflow as a separate file.',
+    wfDownload: 'Download workflow (.json)',
+    advanced: 'Advanced', rawTitle: 'Resulting text (A1111 / Forge format)', origTitle: 'Original file metadata',
+    copyAll: 'Copy all', save: 'Save image', dropHere: 'Drop the file',
+    dirty: 'You have unsaved changes',
+    copied: 'Copied', copyFail: 'Could not copy. Select the text and press Ctrl+C.',
+    saved: 'Done! The image was downloaded (usually to the Downloads folder).',
+    wfSaved: 'Workflow downloaded. Drag this file into the ComfyUI window to open it.',
+    added: 'Added: {name}', notModel: '“{name}” does not look like a .safetensors model file.',
+    openFirst: 'Open an image first, then add models.',
+    hashing: 'Calculating the fingerprint of “{name}”…', hashingPct: 'Calculating the fingerprint of “{name}”: {pct}%',
+    discard: 'You have unsaved changes. Open another image without saving?',
+    noteNone: 'This image has no generation data. You can fill in the fields yourself and save.',
+    noteUnknown: 'The data is in an unfamiliar format, so it is shown as is.',
+    noteComfy: 'This image was made in ComfyUI. Below are the essentials: text and main settings. The full workflow is kept, see “ComfyUI workflow”.',
+    noteOther: 'This image was made in {src}. The main data is shown. When saved, it will be written in the most common format (A1111).',
+    infoFile: 'File', infoFormat: 'Format', infoWeight: 'File size', infoDims: 'Dimensions', kb: 'KB', mb: 'MB',
+    origEmpty: '(empty)', resNone: 'No models listed.',
+    remove: 'Remove', removeTitle: 'Remove “{name}” from the metadata', unnamed: '(unnamed)', hashLabel: 'hash: {hash}',
+    kind_model: 'Model', kind_lora: 'LoRA', kind_embedding: 'Embedding',
+    searchByName: 'search by name',
+    chkNoHash: 'No fingerprint (hash), so it cannot be checked. You can {search}.',
+    chkBadHash: 'The fingerprint looks wrong. You can {search}.',
+    chkWait: 'Checking on CivitAI…',
+    chkFound: '✓ Found on CivitAI: {link}{extra}', chkVersion: 'version {v}',
+    chkType: '. Note: on the site this is a {type}, not a {kind}.',
+    chkMissing: 'Not found on CivitAI: it may have been removed or never published. You can {search}.',
+    chkOffline: 'Could not reach CivitAI. Check your internet connection. {retry}', retry: 'Try again',
+    valuePh: 'Value', namePh: 'Name', delSetting: 'Delete setting “{name}”', newSetting: 'new setting',
+    'err.jpegWorkflow': 'The ComfyUI workflow does not fit into a JPEG. Untick “Keep the workflow” and save the workflow as a separate file.',
+    'err.jpegLong': 'The text is too long for a JPEG (about 32 thousand characters max).',
+    'err.jpegBroken': 'The JPEG file is damaged.', 'err.webp': 'Could not read the WEBP file.',
+    'err.notImage': 'This is not a PNG, JPG or WEBP image.', 'err.read': 'Could not read the file. It may be damaged.',
+  },
+};
+const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+let lang = I18N[store.get('lang')] ? store.get('lang') : (/^(ru|uk|be|kk)/i.test(navigator.language) ? 'ru' : 'en');
+const t = (key, vars = {}) => (I18N[lang][key] ?? key).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
+// Строка перевода с DOM-узлами на месте {плейсхолдеров}
+const tNodes = (key, nodes) => t(key, Object.fromEntries(Object.keys(nodes).map(k => [k, `\u0000${k}\u0000`])))
+  .split('\u0000').map((p, i) => i % 2 ? nodes[p] : p).filter(p => p !== '');
+const errText = e => I18N[lang][e?.message] ? t(e.message) : t('err.read');
+
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.title = t('title');
+  document.querySelectorAll('[data-i18n]').forEach(e => e.textContent = t(e.dataset.i18n));
+  document.querySelectorAll('[data-i18n-html]').forEach(e => e.innerHTML = t(e.dataset.i18nHtml));
+  document.querySelectorAll('[data-i18n-aria]').forEach(e => e.setAttribute('aria-label', t(e.dataset.i18nAria)));
+  document.querySelectorAll('[data-i18n-alt]').forEach(e => e.alt = t(e.dataset.i18nAlt));
+  $('langBtn').textContent = t('switchLang');
+  updateThemeBtn();
+  setDirty(state.dirty);
+  if (state.bytes) { renderAll(); renderMeta(); }
+}
+const theme = () => document.documentElement.dataset.theme;
+function updateThemeBtn() { $('themeBtn').textContent = t(theme() === 'dark' ? 'themeLight' : 'themeDark'); }
+
+let toastTimer;
+function toast(msg, err) {
+  const el = $('toast'); el.textContent = msg; el.className = 'show' + (err ? ' err' : '');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.className = err ? 'err' : '', err ? 6000 : 3000);
+}
+function setDirty(v) { state.dirty = v; $('dirty').textContent = v ? t('dirty') : ''; }
+function changed() { $('raw').value = buildA1111(state); setDirty(true); }
+
+const getS = k => state.settings.find(s => s[0] === k)?.[1] ?? '';
+function setS(k, v, after) {
+  const i = state.settings.findIndex(s => s[0] === k);
+  if (!v) { if (i >= 0) state.settings.splice(i, 1); return; }
+  if (i >= 0) { state.settings[i][1] = v; return; }
+  const a = after ? state.settings.findIndex(s => s[0] === after) : -1;
+  if (a >= 0) state.settings.splice(a + 1, 0, [k, v]); else state.settings.push([k, v]);
+}
+function listOf(key) {
+  return getS(key).split(',').map(p => { const i = p.lastIndexOf(':'); return i > 0 ? { name: p.slice(0, i).trim(), hash: p.slice(i + 1).trim() } : null; }).filter(Boolean);
+}
+const setList = (key, list) => setS(key, list.map(r => `${r.name}: ${r.hash}`).join(', '));
+function el(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
+function extLink(href, text) { return el('a', { href, target: '_blank', rel: 'noopener', textContent: text }); }
+
+function fillCheck(box, r) {
+  const search = () => extLink(civitaiSearch(r.name || r.hash), t('searchByName'));
+  const set = (cls, ...kids) => { box.className = 'check ' + cls; box.replaceChildren(...kids); };
+  if (!r.hash) return set('warn', ...tNodes('chkNoHash', { search: search() }));
+  if (!/^[0-9a-f]{8,64}$/i.test(r.hash)) return set('warn', ...tNodes('chkBadHash', { search: search() }));
+  set('wait', t('chkWait'));
+  civitaiCheck(r.hash).then(c => {
+    if (c.kind === 'found') {
+      const extra = [c.version && t('chkVersion', { v: c.version }), c.base].filter(Boolean).join(', ');
+      const kids = tNodes('chkFound', { link: extLink(c.url, c.title), extra: extra ? ` (${extra})` : '' });
+      const expected = CIVITAI_TYPES[r.kind];
+      if (expected && c.type && !expected.includes(c.type)) return set('warn', ...kids, t('chkType', { type: c.type, kind: t('kind_' + r.kind) }));
+      set('ok', ...kids);
+    } else if (c.kind === 'missing') {
+      set('warn', ...tNodes('chkMissing', { search: search() }));
+    } else {
+      const retry = el('button', { className: 'link', type: 'button', textContent: t('retry'), onclick: () => fillCheck(box, r) });
+      set('warn', ...tNodes('chkOffline', { retry }));
+    }
+  });
+}
+function renderResources() {
+  const box = $('resources'); box.replaceChildren();
+  const items = [];
+  if (getS('Model') || getS('Model hash')) items.push({ kind: 'model', name: getS('Model'), hash: getS('Model hash'), remove: () => { setS('Model', ''); setS('Model hash', ''); } });
+  for (const [key, kind] of RES_KEYS) {
+    for (const r of listOf(key)) items.push({ kind, ...r, remove: () => setList(key, listOf(key).filter(x => x.name !== r.name)) });
+  }
+  if (!items.length) { box.append(el('p', { className: 'help', textContent: t('resNone') })); return; }
+  for (const r of items) {
+    const check = el('div', { className: 'check' });
+    const del = el('button', { className: 'del', type: 'button', textContent: t('remove'), title: t('removeTitle', { name: r.name || t('kind_' + r.kind) }) });
+    del.onclick = () => { r.remove(); renderResources(); changed(); };
+    box.append(el('div', { className: 'res' },
+      el('div', { className: 'name' }, el('span', { className: 'badge', textContent: t('kind_' + r.kind) }), r.name || t('unnamed')),
+      del,
+      el('div', { className: 'hash', textContent: r.hash ? t('hashLabel', { hash: r.hash }) : '' }),
+      check));
+    fillCheck(check, r);
+  }
+}
+
+function renderSettings() {
+  const box = $('settings'); box.replaceChildren();
+  state.settings.forEach((s, i) => {
+    if (HIDDEN.has(s[0])) return;
+    const known = LABELS[s[0]]?.[lang];
+    const val = el('input', { type: 'text', value: s[1], placeholder: t('valuePh') });
+    val.oninput = () => { s[1] = val.value; changed(); };
+    let head;
+    if (known) {
+      head = el('div', { className: 'lbl', title: known[1] }, known[0], el('small', { textContent: known[1] }));
+      val.setAttribute('aria-label', known[0]);
+    } else {
+      head = el('input', { type: 'text', className: 'key', value: s[0], placeholder: t('namePh') });
+      head.oninput = () => { s[0] = head.value; changed(); };
+      head.setAttribute('aria-label', t('namePh'));
+      val.setAttribute('aria-label', s[0] || t('newSetting'));
+    }
+    const del = el('button', { className: 'del', type: 'button', textContent: '✕', title: t('delSetting', { name: known ? known[0] : (s[0] || t('newSetting')) }) });
+    del.setAttribute('aria-label', del.title);
+    del.onclick = () => { state.settings.splice(i, 1); renderSettings(); changed(); };
+    box.append(el('div', { className: 'srow' }, head, val, del));
+  });
+}
+function renderAll() {
+  $('pos').value = state.pos; $('neg').value = state.neg;
+  renderResources(); renderSettings();
+  $('raw').value = buildA1111(state);
+}
+function renderMeta() {
+  const src = state.src, note = $('formatNote');
+  note.hidden = src === 'A1111 / Forge';
+  note.textContent = src === null ? t('noteNone') : src === 'unknown' ? t('noteUnknown') : src === 'ComfyUI' ? t('noteComfy') : t('noteOther', { src });
+  $('orig').textContent = Object.keys(state.raw).length ? Object.entries(state.raw).map(([k, v]) => `[${k}]\n${v}`).join('\n\n') : t('origEmpty');
+  const f = state.file, info = $('info'); info.replaceChildren();
+  const add = (k, v) => info.append(el('dt', { textContent: t(k) }), el('dd', { textContent: v }));
+  add('infoFile', f.name);
+  add('infoFormat', state.type === 'jpeg' ? 'JPG' : state.type.toUpperCase());
+  add('infoWeight', f.size > 1048576 ? `${(f.size / 1048576).toFixed(1)} ${t('mb')}` : `${Math.ceil(f.size / 1024)} ${t('kb')}`);
+  if (state.dims) add('infoDims', state.dims);
+}
+function confirmDiscard() { return !state.dirty || confirm(t('discard')); }
+
+async function loadImage(file) {
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const { type, raw, extras } = await readMetadata(bytes);
+    const meta = interpret(raw);
+    Object.assign(state, { file, bytes, type, raw, src: meta.src, dims: '', pos: meta.pos, neg: meta.neg, settings: meta.settings, extras, workflow: comfyWorkflow(raw) });
+    $('comfyCard').hidden = !state.workflow;
+    $('keepWf').checked = true;
+    const img = $('preview');
+    if (img.src) URL.revokeObjectURL(img.src);
+    img.onload = () => { state.dims = `${img.naturalWidth} × ${img.naturalHeight}`; renderMeta(); };
+    img.src = URL.createObjectURL(file);
+    $('empty').hidden = true; $('workspace').hidden = false; $('bar').hidden = false;
+    renderMeta(); renderAll(); setDirty(false);
+    window.scrollTo({ top: 0 });
+  } catch (e) {
+    console.error(e);
+    toast(errText(e), true);
+  }
+}
+
+let hashing = Promise.resolve();
+function addSafetensors(file) {
+  if (!state.bytes) { toast(t('openFirst'), true); return; }
+  hashing = hashing.then(() => addOne(file));
+}
+async function addOne(file) {
+  const box = $('hashBox'), bar = $('hashBar'), label = $('hashLabel');
+  box.hidden = false; bar.value = 0; label.textContent = t('hashing', { name: file.name });
+  try {
+    const head = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+    if (head.length < 8) throw new Error('short');
+    const n = Number(new DataView(head.buffer).getBigUint64(0, true));
+    if (!(n > 1 && n < 1e8)) throw new Error('header');
+    const h = JSON.parse(td.decode(await file.slice(8, 8 + n).arrayBuffer()));
+    const isLora = !!h.__metadata__?.ss_network_module || Object.keys(h).some(k => /lora/i.test(k));
+    const hash = await sha256File(file, p => { bar.value = p; label.textContent = t('hashingPct', { name: file.name, pct: Math.round(p * 100) }); });
+    const name = baseName(file.name);
+    if (isLora) setList('Lora hashes', [...listOf('Lora hashes').filter(r => r.name !== name), { name, hash: hash.slice(0, 12) }]);
+    else { setS('Model hash', hash.slice(0, 10), 'Size'); setS('Model', name, 'Model hash'); }
+    renderResources(); changed();
+    toast(t('added', { name }));
+  } catch (e) {
+    console.error(e);
+    toast(t('notModel', { name: file.name }), true);
+  } finally { box.hidden = true; }
+}
+
+function save() {
+  try {
+    const keep = !state.workflow || $('keepWf').checked;
+    const text = buildA1111(state);
+    const out = state.type === 'png' ? writePng(state.bytes, text, { keepWorkflow: keep })
+      : (state.type === 'jpeg' ? writeJpeg : writeWebp)(state.bytes, text, { extras: keep ? state.extras : [] });
+    download(new Blob([out], { type: state.file.type || 'application/octet-stream' }), state.file.name);
+    setDirty(false);
+    toast(t('saved'));
+  } catch (e) { console.error(e); toast(errText(e), true); }
+}
+function download(blob, name) {
+  const a = el('a', { href: URL.createObjectURL(blob), download: name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+function copy(text) {
+  navigator.clipboard.writeText(text).then(() => toast(t('copied')), () => toast(t('copyFail'), true));
+}
+
+function handleFiles(files) {
+  const list = [...files];
+  const models = list.filter(f => /\.safetensors$/i.test(f.name)), images = list.filter(f => !/\.safetensors$/i.test(f.name));
+  if (images.length && confirmDiscard()) loadImage(images[0]);
+  models.forEach(addSafetensors);
+}
+$('pos').oninput = e => { state.pos = e.target.value; changed(); };
+$('neg').oninput = e => { state.neg = e.target.value; changed(); };
+$('addRow').onclick = () => { state.settings.push(['', '']); renderSettings(); $('settings').lastElementChild?.querySelector('input')?.focus(); };
+const pickImage = () => $('imgInput').click();
+$('drop').onclick = pickImage;
+$('drop').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickImage(); } };
+$('pickBtn').onclick = e => { e.stopPropagation(); pickImage(); };
+$('otherBtn').onclick = () => { if (confirmDiscard()) { setDirty(false); pickImage(); } };
+$('imgInput').onchange = e => { if (e.target.files[0]) loadImage(e.target.files[0]); e.target.value = ''; };
+$('addModelBtn').onclick = () => $('modelInput').click();
+$('modelInput').onchange = e => { [...e.target.files].forEach(addSafetensors); e.target.value = ''; };
+$('saveBtn').onclick = save;
+$('copyBtn').onclick = () => copy(buildA1111(state));
+document.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => copy(state[b.dataset.copy]));
+$('keepWf').onchange = () => setDirty(true);
+$('wfBtn').onclick = () => {
+  const name = state.file.name.replace(/\.[^.]+$/, '') + '_workflow.json';
+  download(new Blob([state.workflow], { type: 'application/json' }), name);
+  toast(t('wfSaved'));
+};
+$('langBtn').onclick = () => { lang = lang === 'ru' ? 'en' : 'ru'; store.set('lang', lang); applyLang(); };
+$('themeBtn').onclick = () => { const next = theme() === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = next; store.set('theme', next); updateThemeBtn(); };
+document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && state.bytes) { e.preventDefault(); save(); } });
+addEventListener('beforeunload', e => { if (state.dirty) { e.preventDefault(); e.returnValue = ''; } });
+let dragDepth = 0;
+const hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
+addEventListener('dragenter', e => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; document.body.classList.add('dragging'); });
+addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('dragging'); } });
+addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
+addEventListener('drop', e => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth = 0; document.body.classList.remove('dragging'); handleFiles(e.dataTransfer.files); });
+applyLang();
+</script>
+</body>
+</html>
