@@ -83,6 +83,7 @@
   .pair { display:flex; gap:8px; align-items:center; }
   .pair input { min-width:0; flex:1; }
   .pair button { flex:none; }
+  .stack { display:grid; gap:6px; }
   input:invalid { border-color:var(--danger); }
   .btnrow { display:flex; gap:8px; flex-wrap:wrap; }
   .hashform { display:grid; gap:10px; margin:12px 0; padding:14px; border:1px solid var(--line); border-radius:12px; background:var(--bg); }
@@ -637,7 +638,7 @@ const I18N = {
     addModelHelp: 'Выберите файл .safetensors на компьютере или перетащите его в окно. Отпечаток считается у вас, сам файл никуда не загружается. Большие модели обрабатываются до минуты.',
     setTitle: 'Настройки генерации', setHelp: 'Под каждым названием есть короткое пояснение. Пустые поля в картинку не записываются.',
     addSetting: '+ Добавить настройку', otherSettings: 'Другие настройки',
-    chooseOrType: 'Выберите из списка или впишите', random: 'Случайный', width: 'Ширина', height: 'Высота',
+    notSet: '— не указан —', customValue: 'Другой (вписать вручную)…', typeValue: 'Впишите название', random: 'Случайный', width: 'Ширина', height: 'Высота',
     addByHash: '+ Указать по хэшу',
     hfIntro: 'Хэш можно скопировать со страницы модели на CivitAI (блок Details → Hash, вариант AutoV2). Если модель найдётся, имя и тип подставятся сами.',
     hfHash: 'Хэш (отпечаток)', hfType: 'Тип', hfName: 'Имя', hfAdd: 'Добавить', cancel: 'Отмена',
@@ -700,7 +701,7 @@ const I18N = {
     addModelHelp: 'Choose a .safetensors file on your computer or drag it into the window. The fingerprint is calculated on your side and the file is never uploaded. Large models can take up to a minute.',
     setTitle: 'Generation settings', setHelp: 'Each name has a short explanation below it. Empty fields are not written to the image.',
     addSetting: '+ Add a setting', otherSettings: 'Other settings',
-    chooseOrType: 'Pick from the list or type', random: 'Random', width: 'Width', height: 'Height',
+    notSet: '— not set —', customValue: 'Other (type it in)…', typeValue: 'Type the name', random: 'Random', width: 'Width', height: 'Height',
     addByHash: '+ Add by hash',
     hfIntro: 'Copy the hash from the model page on CivitAI (Details → Hash, AutoV2). If the model is found, the name and type are filled in automatically.',
     hfHash: 'Hash (fingerprint)', hfType: 'Type', hfName: 'Name', hfAdd: 'Add', cancel: 'Cancel',
@@ -883,10 +884,21 @@ function renderCore() {
       wi.oninput = hi.oninput = () => { setS('Size', wi.value && hi.value ? `${wi.value}x${hi.value}` : ''); changed(); };
       ctrl = el('div', { className: 'pair' }, wi, el('span', { textContent: '×' }), hi);
     } else if (f.kind === 'list') {
-      const inp = el('input', { type: 'text', id, value: getS(f.key), placeholder: t('chooseOrType'), autocomplete: 'off' });
-      inp.setAttribute('list', 'dl-' + id);
-      inp.oninput = () => { setS(f.key, inp.value.trim()); changed(); };
-      ctrl = el('div', {}, inp, el('datalist', { id: 'dl-' + id }, ...f.options.map(o => el('option', { value: o }))));
+      // настоящий выпадающий список: datalist в браузерах почти не виден
+      const cur = getS(f.key);
+      const opts = [['', t('notSet')], ...f.options.map(o => [o, o])];
+      if (cur && !f.options.includes(cur)) opts.push([cur, cur]);
+      opts.push(['__custom', t('customValue')]);
+      const sel = el('select', { id }, ...opts.map(([value, textContent]) => el('option', { value, textContent })));
+      sel.value = cur;
+      const custom = el('input', { type: 'text', placeholder: t('typeValue'), autocomplete: 'off', hidden: true });
+      custom.setAttribute('aria-label', label);
+      sel.onchange = () => {
+        if (sel.value === '__custom') { custom.hidden = false; custom.value = ''; custom.focus(); return; }
+        custom.hidden = true; setS(f.key, sel.value); changed();
+      };
+      custom.oninput = () => { setS(f.key, custom.value.trim()); changed(); };
+      ctrl = el('div', { className: 'stack' }, sel, custom);
     } else {
       const inp = numInput(id, getS(f.key), f.kind === 'seed' ? { min: -1, step: 1 } : f);
       inp.oninput = () => { setS(f.key, inp.value); changed(); };
