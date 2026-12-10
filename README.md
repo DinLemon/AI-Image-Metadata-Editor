@@ -20,6 +20,8 @@ Use the buttons in the top-right corner to switch the language and the theme. Yo
   - ComfyUI, NovelAI and InvokeAI: the prompt and main settings are extracted.
 - **Saves metadata** in the Automatic1111 / Forge format, which most tools and websites understand.
 - **CivitAI check**: each model, LoRA and embedding is looked up on CivitAI by its hash. The app shows the model name, version and base model, with a direct link to its page. It also warns you when a hash is not found, when a hash looks malformed, or when the type does not match (for example, a LoRA listed as a checkpoint).
+- **Generation settings form**: sampler and scheduler (pick from a list or type your own), steps, CFG scale, seed (with a random button), image size and clip skip. Empty fields are not written. Any other setting can be added as a custom key/value pair.
+- **Add models and LoRAs by hash**: paste a hash (for example, the AutoV2 hash from a CivitAI model page). If CivitAI knows the hash, the name and type are filled in automatically.
 - **Add models and LoRAs** from `.safetensors` files, using a button or drag and drop. The app detects whether the file is a LoRA or a checkpoint and computes its hash locally (AutoV2: 10 characters for checkpoints, 12 for LoRAs). Files larger than 2 GB work too, with no external libraries.
 - **ComfyUI workflows**:
   - Choose whether to keep the embedded workflow in the saved image.

@@ -56,7 +56,7 @@
   .card-head { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
   .help { color:var(--muted); margin:4px 0 10px; font-size:15px; }
   .small { font-size:13px; }
-  textarea, input[type=text] { width:100%; font:16px/1.45 inherit; font-family:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  textarea, input[type=text], input[type=number], select { width:100%; font:16px/1.45 inherit; font-family:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
   textarea { resize:vertical; }
   textarea[readonly] { font:13px/1.4 ui-monospace, Consolas, monospace; }
   .note { border-radius:12px; padding:12px 16px; background:var(--soft); border-left:4px solid var(--accent); }
@@ -74,9 +74,20 @@
   progress { width:100%; height:10px; accent-color:var(--accent); }
   /* настройки */
   .srow { display:grid; grid-template-columns:minmax(120px, 38%) 1fr 44px; gap:8px; align-items:center; margin-bottom:8px; }
-  .srow .lbl { font-weight:500; }
-  .srow .lbl small { display:block; color:var(--muted); font-weight:400; font-size:12px; }
+  .lbl { font-weight:500; }
+  .lbl small { display:block; color:var(--muted); font-weight:400; font-size:12px; }
   .srow button { padding:0; }
+  .core { display:grid; gap:12px; margin-bottom:8px; }
+  .crow { display:grid; grid-template-columns:minmax(140px, 38%) 1fr; gap:8px; align-items:center; }
+  @media (max-width:480px) { .crow { grid-template-columns:1fr; } }
+  .pair { display:flex; gap:8px; align-items:center; }
+  .pair input { min-width:0; flex:1; }
+  .pair button { flex:none; }
+  input:invalid { border-color:var(--danger); }
+  .btnrow { display:flex; gap:8px; flex-wrap:wrap; }
+  .hashform { display:grid; gap:10px; margin:12px 0; padding:14px; border:1px solid var(--line); border-radius:12px; background:var(--bg); }
+  .hashform label { display:grid; gap:4px; font-weight:500; }
+  .hashform input, .hashform select { background:var(--card); }
   @media (max-width:480px) { .srow { grid-template-columns:1fr 44px; } .srow .lbl, .srow .key { grid-column:1 / -1; } }
   .check-line { display:flex; gap:10px; align-items:flex-start; font-weight:500; margin:8px 0; cursor:pointer; }
   .check-line input { width:22px; height:22px; margin:2px 0 0; accent-color:var(--accent); flex:none; }
@@ -155,13 +166,30 @@
         <p class="help" data-i18n="resHelp"></p>
         <div id="resources"></div>
         <div id="hashBox" class="progress" hidden><span id="hashLabel"></span><progress id="hashBar" max="1" value="0"></progress></div>
-        <button id="addModelBtn" type="button" data-i18n="addModel"></button>
+        <div class="btnrow">
+          <button id="addModelBtn" type="button" data-i18n="addModel"></button>
+          <button id="addHashBtn" type="button" data-i18n="addByHash"></button>
+        </div>
+        <form id="hashForm" class="hashform" hidden>
+          <p class="help small" data-i18n="hfIntro"></p>
+          <label><span data-i18n="hfHash"></span><input type="text" id="hfHash" autocomplete="off" spellcheck="false" placeholder="0d9bd1b873a7"></label>
+          <div id="hfStatus" class="check"></div>
+          <label><span data-i18n="hfType"></span><select id="hfType">
+            <option value="lora" data-i18n="kind_lora"></option>
+            <option value="model" data-i18n="kind_model"></option>
+            <option value="embedding" data-i18n="kind_embedding"></option>
+          </select></label>
+          <label><span data-i18n="hfName"></span><input type="text" id="hfName" autocomplete="off"></label>
+          <div class="btnrow"><button type="submit" class="primary" data-i18n="hfAdd"></button><button type="button" id="hfCancel" data-i18n="cancel"></button></div>
+        </form>
         <p class="help small" data-i18n="addModelHelp"></p>
       </div>
 
       <div class="card">
         <h2 data-i18n="setTitle"></h2>
         <p class="help" data-i18n="setHelp"></p>
+        <div id="core" class="core"></div>
+        <h3 data-i18n="otherSettings"></h3>
         <div id="settings"></div>
         <button id="addRow" type="button" data-i18n="addSetting"></button>
       </div>
@@ -421,7 +449,8 @@ function parseA1111(text) {
   const lines = text.trim().split('\n');
   let settings = [];
   const m = [...lines[lines.length - 1].matchAll(RE_PARAM)];
-  if (m.length >= 3) { lines.pop(); settings = m.map(x => [x[1].trim(), unquote(x[2].trim())]); }
+  // A1111 требует от 3 параметров; строку из 1–2 известных настроек тоже считаем настройками
+  if (m.length >= 3 || (m.length && /^(Steps|Sampler|Schedule type|CFG scale|Seed|Size|Model hash|Model|Clip skip|Lora hashes)$/.test(m[0][1].trim()))) { lines.pop(); settings = m.map(x => [x[1].trim(), unquote(x[2].trim())]); }
   const pos = [], neg = []; let inNeg = false;
   for (const l of lines) {
     if (l.startsWith('Negative prompt:')) { inNeg = true; neg.push(l.slice(16).trimStart()); }
@@ -559,7 +588,18 @@ function civitaiCheck(hash) {
 // ---------- состояние и интерфейс ----------
 const state = { file: null, bytes: null, type: null, pos: '', neg: '', settings: [], extras: [], workflow: null, dirty: false, raw: {}, src: null, dims: '' };
 const RES_KEYS = [['Lora hashes', 'lora'], ['TI hashes', 'embedding']];
-const HIDDEN = new Set(['Model', 'Model hash', ...RES_KEYS.map(r => r[0])]);
+const CORE = [
+  { key: 'Sampler', kind: 'list', options: ['DPM++ 2M', 'DPM++ SDE', 'DPM++ 2M SDE', 'DPM++ 2M SDE Heun', 'DPM++ 3M SDE', 'DPM++ 2S a', 'Euler a', 'Euler', 'Heun', 'LMS', 'DPM2', 'DPM2 a', 'DPM fast', 'DPM adaptive', 'Restart', 'DDIM', 'DDIM CFG++', 'PLMS', 'UniPC', 'LCM'] },
+  { key: 'Schedule type', kind: 'list', options: ['Automatic', 'Uniform', 'Karras', 'Exponential', 'Polyexponential', 'SGM Uniform', 'KL Optimal', 'Align Your Steps', 'Simple', 'Normal', 'DDIM', 'Beta'] },
+  { key: 'Steps', kind: 'num', min: 1, max: 150, step: 1 },
+  { key: 'CFG scale', kind: 'num', min: 0, max: 30, step: 'any' },
+  { key: 'Seed', kind: 'seed' },
+  { key: 'Size', kind: 'size' },
+  { key: 'Clip skip', kind: 'num', min: 1, max: 12, step: 1 },
+];
+// Порядок ключей, как их пишет A1111; новые ключи вставляются на своё место
+const CANON = ['Steps', 'Sampler', 'Schedule type', 'CFG scale', 'Seed', 'Size', 'Model hash', 'Model', 'VAE hash', 'VAE', 'Denoising strength', 'Clip skip'];
+const HIDDEN = new Set(['Model', 'Model hash', ...RES_KEYS.map(r => r[0]), ...CORE.map(f => f.key)]);
 const CIVITAI_TYPES = { model: ['Checkpoint'], lora: ['LORA', 'LoCon', 'DoRA'], embedding: ['TextualInversion'] };
 
 // ---------- языки ----------
@@ -595,8 +635,16 @@ const I18N = {
     resTitle: 'Модели и LoRA', resHelp: 'Чем сделана картинка. Каждую модель проверяем на сайте CivitAI по её отпечатку (хэшу).',
     addModel: '+ Добавить модель или LoRA',
     addModelHelp: 'Выберите файл .safetensors на компьютере или перетащите его в окно. Отпечаток считается у вас, сам файл никуда не загружается. Большие модели обрабатываются до минуты.',
-    setTitle: 'Настройки генерации', setHelp: 'Под каждым названием есть короткое пояснение. Если не уверены, лучше не трогать.',
-    addSetting: '+ Добавить настройку',
+    setTitle: 'Настройки генерации', setHelp: 'Под каждым названием есть короткое пояснение. Пустые поля в картинку не записываются.',
+    addSetting: '+ Добавить настройку', otherSettings: 'Другие настройки',
+    chooseOrType: 'Выберите из списка или впишите', random: 'Случайный', width: 'Ширина', height: 'Высота',
+    addByHash: '+ Указать по хэшу',
+    hfIntro: 'Хэш можно скопировать со страницы модели на CivitAI (блок Details → Hash, вариант AutoV2). Если модель найдётся, имя и тип подставятся сами.',
+    hfHash: 'Хэш (отпечаток)', hfType: 'Тип', hfName: 'Имя', hfAdd: 'Добавить', cancel: 'Отмена',
+    hfBad: 'Хэш состоит из цифр и латинских букв a–f, обычно 10 или 12 символов.',
+    hfMissing: 'Не найдено на CivitAI. Можно всё равно добавить, если ввести имя.',
+    hfOffline: 'Нет связи с CivitAI. Имя придётся ввести самим.',
+    hfNeedName: 'Для LoRA и эмбеддинга нужно имя: под ним они записываются в метаданные.',
     comfyTitle: 'Схема ComfyUI',
     comfyHelp: 'В картинке есть полная схема (workflow) из ComfyUI. Перетащите картинку или файл схемы в ComfyUI, и схема откроется целиком.',
     keepWf: 'Оставить схему в сохранённой картинке',
@@ -650,8 +698,16 @@ const I18N = {
     resTitle: 'Models and LoRAs', resHelp: 'What the image was made with. Each model is checked on CivitAI by its fingerprint (hash).',
     addModel: '+ Add a model or LoRA',
     addModelHelp: 'Choose a .safetensors file on your computer or drag it into the window. The fingerprint is calculated on your side and the file is never uploaded. Large models can take up to a minute.',
-    setTitle: 'Generation settings', setHelp: 'Each name has a short explanation below it. If unsure, better leave it as is.',
-    addSetting: '+ Add a setting',
+    setTitle: 'Generation settings', setHelp: 'Each name has a short explanation below it. Empty fields are not written to the image.',
+    addSetting: '+ Add a setting', otherSettings: 'Other settings',
+    chooseOrType: 'Pick from the list or type', random: 'Random', width: 'Width', height: 'Height',
+    addByHash: '+ Add by hash',
+    hfIntro: 'Copy the hash from the model page on CivitAI (Details → Hash, AutoV2). If the model is found, the name and type are filled in automatically.',
+    hfHash: 'Hash (fingerprint)', hfType: 'Type', hfName: 'Name', hfAdd: 'Add', cancel: 'Cancel',
+    hfBad: 'A hash is made of digits and the letters a–f, usually 10 or 12 characters.',
+    hfMissing: 'Not found on CivitAI. You can still add it if you enter a name.',
+    hfOffline: 'Could not reach CivitAI. Please enter the name yourself.',
+    hfNeedName: 'A LoRA or embedding needs a name: that is how it is stored in the metadata.',
     comfyTitle: 'ComfyUI workflow',
     comfyHelp: 'This image contains a full ComfyUI workflow. Drag the image or the workflow file into ComfyUI and the whole workflow will open.',
     keepWf: 'Keep the workflow in the saved image',
@@ -722,12 +778,17 @@ function setDirty(v) { state.dirty = v; $('dirty').textContent = v ? t('dirty') 
 function changed() { $('raw').value = buildA1111(state); setDirty(true); }
 
 const getS = k => state.settings.find(s => s[0] === k)?.[1] ?? '';
-function setS(k, v, after) {
+function setS(k, v) {
   const i = state.settings.findIndex(s => s[0] === k);
   if (!v) { if (i >= 0) state.settings.splice(i, 1); return; }
   if (i >= 0) { state.settings[i][1] = v; return; }
-  const a = after ? state.settings.findIndex(s => s[0] === after) : -1;
-  if (a >= 0) state.settings.splice(a + 1, 0, [k, v]); else state.settings.push([k, v]);
+  const ci = CANON.indexOf(k);
+  let at = state.settings.length;
+  if (ci >= 0) {
+    const j = state.settings.findIndex(([key]) => { const c = CANON.indexOf(key); return c < 0 || c > ci; });
+    if (j >= 0) at = j;
+  }
+  state.settings.splice(at, 0, [k, v]);
 }
 function listOf(key) {
   return getS(key).split(',').map(p => { const i = p.lastIndexOf(':'); return i > 0 ? { name: p.slice(0, i).trim(), hash: p.slice(i + 1).trim() } : null; }).filter(Boolean);
@@ -801,9 +862,47 @@ function renderSettings() {
     box.append(el('div', { className: 'srow' }, head, val, del));
   });
 }
+function numInput(id, value, f) {
+  const inp = el('input', { type: 'number', id, value: value ?? '', inputMode: f.step === 'any' ? 'decimal' : 'numeric' });
+  if (f.min !== undefined) inp.min = f.min;
+  if (f.max !== undefined) inp.max = f.max;
+  inp.step = f.step ?? 1;
+  return inp;
+}
+function renderCore() {
+  const box = $('core'); box.replaceChildren();
+  for (const f of CORE) {
+    const [label, hint] = LABELS[f.key]?.[lang] || [f.key, ''];
+    const id = 'core-' + f.key.replace(/\W/g, '');
+    let ctrl;
+    if (f.kind === 'size') {
+      const [, w, h] = getS('Size').match(/^(\d+)\s*x\s*(\d+)$/) || [];
+      const wi = numInput(id, w, { min: 8, max: 16384, step: 1 }), hi = numInput(id + 'h', h, { min: 8, max: 16384, step: 1 });
+      wi.setAttribute('aria-label', t('width')); hi.setAttribute('aria-label', t('height'));
+      wi.placeholder = t('width'); hi.placeholder = t('height');
+      wi.oninput = hi.oninput = () => { setS('Size', wi.value && hi.value ? `${wi.value}x${hi.value}` : ''); changed(); };
+      ctrl = el('div', { className: 'pair' }, wi, el('span', { textContent: '×' }), hi);
+    } else if (f.kind === 'list') {
+      const inp = el('input', { type: 'text', id, value: getS(f.key), placeholder: t('chooseOrType'), autocomplete: 'off' });
+      inp.setAttribute('list', 'dl-' + id);
+      inp.oninput = () => { setS(f.key, inp.value.trim()); changed(); };
+      ctrl = el('div', {}, inp, el('datalist', { id: 'dl-' + id }, ...f.options.map(o => el('option', { value: o }))));
+    } else {
+      const inp = numInput(id, getS(f.key), f.kind === 'seed' ? { min: -1, step: 1 } : f);
+      inp.oninput = () => { setS(f.key, inp.value); changed(); };
+      ctrl = inp;
+      if (f.kind === 'seed') {
+        const dice = el('button', { type: 'button', textContent: t('random') });
+        dice.onclick = () => { inp.value = Math.floor(Math.random() * 4294967296); inp.oninput(); };
+        ctrl = el('div', { className: 'pair' }, inp, dice);
+      }
+    }
+    box.append(el('div', { className: 'crow' }, el('label', { className: 'lbl', htmlFor: id, title: hint }, label, el('small', { textContent: hint })), ctrl));
+  }
+}
 function renderAll() {
   $('pos').value = state.pos; $('neg').value = state.neg;
-  renderResources(); renderSettings();
+  renderResources(); renderCore(); renderSettings();
   $('raw').value = buildA1111(state);
 }
 function renderMeta() {
@@ -858,9 +957,7 @@ async function addOne(file) {
     const isLora = !!h.__metadata__?.ss_network_module || Object.keys(h).some(k => /lora/i.test(k));
     const hash = await sha256File(file, p => { bar.value = p; label.textContent = t('hashingPct', { name: file.name, pct: Math.round(p * 100) }); });
     const name = baseName(file.name);
-    if (isLora) setList('Lora hashes', [...listOf('Lora hashes').filter(r => r.name !== name), { name, hash: hash.slice(0, 12) }]);
-    else { setS('Model hash', hash.slice(0, 10), 'Size'); setS('Model', name, 'Model hash'); }
-    renderResources(); changed();
+    addResource(isLora ? 'lora' : 'model', name, hash.slice(0, isLora ? 12 : 10));
     toast(t('added', { name }));
   } catch (e) {
     console.error(e);
@@ -904,6 +1001,49 @@ $('pickBtn').onclick = e => { e.stopPropagation(); pickImage(); };
 $('otherBtn').onclick = () => { if (confirmDiscard()) { setDirty(false); pickImage(); } };
 $('imgInput').onchange = e => { if (e.target.files[0]) loadImage(e.target.files[0]); e.target.value = ''; };
 $('addModelBtn').onclick = () => $('modelInput').click();
+
+// ---------- добавление ресурса по хэшу ----------
+const HASH_RE = /^[0-9a-f]{8,64}$/i;
+const cleanName = s => s.replace(/[,:"]/g, ' ').replace(/\s+/g, ' ').trim();
+function addResource(kind, name, hash) {
+  if (kind === 'model') { setS('Model hash', hash); setS('Model', name); }
+  else { const key = kind === 'lora' ? 'Lora hashes' : 'TI hashes'; setList(key, [...listOf(key).filter(r => r.name !== name), { name, hash }]); }
+  renderResources(); changed();
+}
+let hfTimer, hfNameTouched = false;
+function resetHashForm() { $('hashForm').reset(); $('hashForm').hidden = true; $('hfStatus').replaceChildren(); hfNameTouched = false; }
+$('addHashBtn').onclick = () => {
+  if (!state.bytes) { toast(t('openFirst'), true); return; }
+  $('hashForm').hidden = false; $('hfHash').focus();
+};
+$('hfCancel').onclick = resetHashForm;
+$('hfName').oninput = () => { hfNameTouched = $('hfName').value !== ''; };
+$('hfHash').oninput = () => { clearTimeout(hfTimer); hfTimer = setTimeout(lookupHash, 500); };
+async function lookupHash() {
+  const h = $('hfHash').value.trim(), st = $('hfStatus');
+  const set = (cls, ...kids) => { st.className = 'check ' + cls; st.replaceChildren(...kids); };
+  if (!h) return set('');
+  if (!HASH_RE.test(h)) return set('warn', t('hfBad'));
+  set('wait', t('chkWait'));
+  const c = await civitaiCheck(h);
+  if ($('hfHash').value.trim() !== h) return; // пока ждали, хэш изменили
+  if (c.kind === 'found') {
+    const extra = [c.version && t('chkVersion', { v: c.version }), c.base].filter(Boolean).join(', ');
+    set('ok', ...tNodes('chkFound', { link: extLink(c.url, c.title), extra: extra ? ` (${extra})` : '' }));
+    if (!hfNameTouched) $('hfName').value = cleanName(c.title);
+    const kind = Object.keys(CIVITAI_TYPES).find(k => CIVITAI_TYPES[k].includes(c.type));
+    if (kind) $('hfType').value = kind;
+  } else set('warn', t(c.kind === 'missing' ? 'hfMissing' : 'hfOffline'));
+}
+$('hashForm').onsubmit = e => {
+  e.preventDefault();
+  const kind = $('hfType').value, raw = $('hfHash').value.trim().toLowerCase(), name = cleanName($('hfName').value);
+  if (!HASH_RE.test(raw)) { toast(t('hfBad'), true); $('hfHash').focus(); return; }
+  if (kind !== 'model' && !name) { toast(t('hfNeedName'), true); $('hfName').focus(); return; }
+  addResource(kind, name, raw.length === 64 ? raw.slice(0, kind === 'model' ? 10 : 12) : raw);
+  toast(t('added', { name: name || raw }));
+  resetHashForm();
+};
 $('modelInput').onchange = e => { [...e.target.files].forEach(addSafetensors); e.target.value = ''; };
 $('saveBtn').onclick = save;
 $('copyBtn').onclick = () => copy(buildA1111(state));
